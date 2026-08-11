@@ -1,30 +1,64 @@
 import os
-import streamlit as st
-import psycopg2
+
 import pandas as pd
+import psycopg2
+import streamlit as st
 from dotenv import load_dotenv
 from psycopg2.extras import RealDictCursor
 
-# Load .env from the project root (used for local development)
-PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-load_dotenv(os.path.join(PROJECT_ROOT, ".env"))
 
+# ============================================================
+# PROJECT ROOT
+# ============================================================
+
+PROJECT_ROOT = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..")
+)
+
+
+# ============================================================
+# LOAD .ENV
+# ============================================================
+
+load_dotenv(
+    os.path.join(PROJECT_ROOT, ".env")
+)
+
+
+# ============================================================
+# GET SECRET
+# ============================================================
 
 def get_secret(key):
     """
-    Reads a config value from, in order:
-    1. Environment variables (populated locally via .env)
-    2. Streamlit Cloud's st.secrets (used in deployment)
-    Returns None if not found anywhere.
+    Get configuration in this order:
+
+    1. Environment variables / .env
+    2. Streamlit Cloud Secrets
+
+    Returns None if the value is not found.
     """
+
     value = os.getenv(key)
+
     if value:
         return value
-    try:
-        return st.secrets[key]
-    except Exception:
-        return None
 
+    try:
+        value = st.secrets.get(key)
+
+        if value:
+            return value
+
+    except Exception:
+        pass
+
+    return None
+
+
+# ============================================================
+# STREAMLIT CLOUD / SUPABASE CONFIGURATION
+# ============================================================
 
 DB_HOST = get_secret("DB_HOST")
 DB_PORT = get_secret("DB_PORT")
@@ -32,35 +66,68 @@ DB_USER = get_secret("DB_USER")
 DB_PASSWORD = get_secret("DB_PASSWORD")
 DB_NAME = get_secret("DB_NAME")
 
-# Fallback local config, used only if cloud DB secrets are not set at all
+
+# ============================================================
+# LOCAL POSTGRESQL CONFIGURATION
+# ============================================================
+# DUMMY LOCAL PASSWORD
+# Replace this with your actual local PostgreSQL password.
+# ============================================================
+
 LOCAL_DB_CONFIG = {
     "host": "localhost",
     "database": "ai_ecommerce_analytics",
     "user": "postgres",
     "password": "you.mezh63@",
-    "port": "5432"
+    "port": "5432",
 }
 
 
+# ============================================================
+# DATABASE CONNECTION
+# ============================================================
+
 def get_connection():
 
-    if DB_HOST and DB_USER and DB_PASSWORD:
+    # --------------------------------------------------------
+    # SUPABASE / STREAMLIT CLOUD
+    # --------------------------------------------------------
+
+    if all([
+        DB_HOST,
+        DB_PORT,
+        DB_USER,
+        DB_PASSWORD,
+        DB_NAME
+    ]):
+
         return psycopg2.connect(
             host=DB_HOST,
-            port=DB_PORT,
+            port=int(DB_PORT),
             user=DB_USER,
             password=DB_PASSWORD,
-            dbname=DB_NAME
+            dbname=DB_NAME,
+            sslmode="require",
+            connect_timeout=15
         )
+
+    # --------------------------------------------------------
+    # LOCAL POSTGRESQL
+    # --------------------------------------------------------
 
     return psycopg2.connect(
         host=LOCAL_DB_CONFIG["host"],
         database=LOCAL_DB_CONFIG["database"],
         user=LOCAL_DB_CONFIG["user"],
         password=LOCAL_DB_CONFIG["password"],
-        port=LOCAL_DB_CONFIG["port"]
+        port=LOCAL_DB_CONFIG["port"],
+        connect_timeout=15
     )
 
+
+# ============================================================
+# RUN SELECT QUERY
+# ============================================================
 
 def run_query(query, params=None):
 
@@ -81,29 +148,54 @@ def run_query(query, params=None):
         conn.close()
 
 
+# ============================================================
+# EXECUTE QUERY
+# ============================================================
+
 def execute_query(query, params=None):
 
     conn = get_connection()
 
-    cur = conn.cursor(cursor_factory=RealDictCursor)
+    cur = conn.cursor(
+        cursor_factory=RealDictCursor
+    )
 
     try:
 
-        cur.execute(query, params)
+        cur.execute(
+            query,
+            params
+        )
 
         conn.commit()
 
+        # SELECT queries return rows
         try:
+
             rows = cur.fetchall()
+
             return pd.DataFrame(rows)
-        except Exception:
+
+        except psycopg2.ProgrammingError:
+
+            # INSERT / UPDATE / DELETE etc.
             return pd.DataFrame()
+
+    except Exception:
+
+        conn.rollback()
+
+        raise
 
     finally:
 
         cur.close()
         conn.close()
 
+
+# ============================================================
+# TEST CONNECTION
+# ============================================================
 
 def test_connection():
 
@@ -115,6 +207,11 @@ def test_connection():
 
         return True
 
-    except Exception:
+    except Exception as e:
+
+        print(
+            "DATABASE CONNECTION ERROR:",
+            repr(e)
+        )
 
         return False
