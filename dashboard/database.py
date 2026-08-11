@@ -130,12 +130,12 @@ def get_connection():
 # ============================================================
 
 def run_query(query, params=None):
-
-    conn = get_connection()
+    conn = None
 
     try:
+        conn = get_connection()
 
-        df = pd.read_sql(
+        df = pd.read_sql_query(
             query,
             conn,
             params=params
@@ -143,9 +143,13 @@ def run_query(query, params=None):
 
         return df
 
-    finally:
+    except Exception as e:
+        st.error(f"Database Error: {e}")
+        return None
 
-        conn.close()
+    finally:
+        if conn:
+            conn.close()
 
 
 # ============================================================
