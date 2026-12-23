@@ -87,29 +87,43 @@ LOCAL_DB_CONFIG = {
 # DATABASE CONNECTION
 # ============================================================
 
+
 def get_connection():
 
-    # --------------------------------------------------------
-    # SUPABASE / STREAMLIT CLOUD
-    # --------------------------------------------------------
+    # Check Supabase credentials first
+    config = {
+        "host": DB_HOST,
+        "port": DB_PORT,
+        "user": DB_USER,
+        "password": DB_PASSWORD,
+        "dbname": DB_NAME
+    }
 
-    if all([
-        DB_HOST,
-        DB_PORT,
-        DB_USER,
-        DB_PASSWORD,
-        DB_NAME
-    ]):
-
+    # Use Supabase when all credentials are available
+    if all(config.values()):
         return psycopg2.connect(
-            host=DB_HOST,
-            port=int(DB_PORT),
-            user=DB_USER,
-            password=DB_PASSWORD,
-            dbname=DB_NAME,
+            **config,
             sslmode="require",
             connect_timeout=15
         )
+
+    # Do not silently fall back to localhost in deployment
+    if os.getenv("STREAMLIT_RUNTIME_ENV") == "cloud":
+        raise RuntimeError(
+            "Supabase credentials are missing. "
+            "Check Streamlit Cloud Secrets."
+        )
+
+    # Local PostgreSQL fallback
+    return psycopg2.connect(
+        host=LOCAL_DB_CONFIG["host"],
+        database=LOCAL_DB_CONFIG["database"],
+        user=LOCAL_DB_CONFIG["user"],
+        password=LOCAL_DB_CONFIG["password"],
+        port=LOCAL_DB_CONFIG["port"],
+        connect_timeout=15
+    )
+
 
     # --------------------------------------------------------
     # LOCAL POSTGRESQL
