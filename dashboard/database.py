@@ -216,20 +216,12 @@ def execute_query(query, params=None):
 # ============================================================
 
 def test_connection():
-
     try:
-
         conn = get_connection()
-
         conn.close()
-
         return True
 
     except Exception as e:
-
-        print(
-            "DATABASE CONNECTION ERROR:",
-            repr(e)
-        )
-
+        st.error(f"Database connection failed: {e}")
+        print("DATABASE CONNECTION ERROR:", repr(e), flush=True)
         return False
