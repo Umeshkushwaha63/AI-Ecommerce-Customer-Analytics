@@ -29,31 +29,17 @@ load_dotenv(
 # GET SECRET
 # ============================================================
 
+
 def get_secret(key):
-    """
-    Get configuration in this order:
-
-    1. Environment variables / .env
-    2. Streamlit Cloud Secrets
-
-    Returns None if the value is not found.
-    """
-
-    value = os.getenv(key)
-
-    if value:
-        return value
-
     try:
         value = st.secrets.get(key)
-
         if value:
             return value
-
     except Exception:
         pass
 
-    return None
+    return os.getenv(key)
+
 
 
 # ============================================================
