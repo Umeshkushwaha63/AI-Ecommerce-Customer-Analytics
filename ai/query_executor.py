@@ -1,34 +1,15 @@
-import psycopg2
-import pandas as pd
 
-
-# ==========================
-# PostgreSQL Connection
-# ==========================
-DB_CONFIG = {
-    "host": "localhost",
-    "database": "ai_ecommerce_analytics",
-    "user": "postgres",
-    "password": "you.mezh63@",
-    "port": "5432"
-}
+from dashboard.database import run_query
 
 
 def execute_sql(sql_query):
     """
-    Executes SQL query and returns the result as a Pandas DataFrame.
+    Executes SQL queries using the centralized
+    PostgreSQL database connection.
     """
-
     try:
-        conn = psycopg2.connect(**DB_CONFIG)
-
-        df = pd.read_sql(sql_query, conn)
-
-        conn.close()
-
-        return df
+        return run_query(sql_query)
 
     except Exception as e:
-        print("\nDatabase Error:")
-        print(e)
+        print("SQL EXECUTION ERROR:", repr(e), flush=True)
         return None
